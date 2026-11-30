@@ -230,10 +230,24 @@
   async function saveCapturedAccount(token, name, email) {
     try {
       let initialProjects = [];
+      let fetchedTeams = [];
       try {
-        initialProjects = await VercelApi.fetchProjects(token);
+        const fetched = await VercelApi.fetchAllProjects(token);
+        initialProjects = fetched.projects || [];
+        fetchedTeams = fetched.teams || [];
+        if (fetched.user) {
+          name = name || fetched.user.name || fetched.user.username;
+          email = email || fetched.user.email;
+        }
       } catch (e) {
         console.warn('Lỗi kéo projects ban đầu:', e);
+        try {
+          const v = await VercelApi.verifyToken(token);
+          if (v.valid && v.user) {
+            name = name || v.user.name || v.user.username;
+            email = email || v.user.email;
+          }
+        } catch (_) {}
       }
 
       const accountName = name || email || 'Vercel User';
@@ -261,7 +275,7 @@
 
       if (el.modalAddAccount) el.modalAddAccount.style.display = 'none';
       renderUI();
-      alert(`✓ Đã kết nối thành công tài khoản Vercel: ${accountName}`);
+      alert(`✓ Đã kết nối tài khoản: ${accountName}\nTìm thấy ${initialProjects.length} ứng dụng (${fetchedTeams.length} teams)!`);
     } catch (err) {
       alert('Lỗi lưu tài khoản: ' + err.message);
     }
@@ -271,7 +285,6 @@
   window.onVercelAuthCaptured = async (rawToken, name, email) => {
     const token = parseTokenInput(rawToken);
     if (!masterPassword) {
-      // Lưu tạm thời vào memory và yêu cầu nhập/tạo Master Password ngay
       pendingCapturedAccount = { token, name, email };
       checkMasterPasswordState();
       return;
@@ -292,28 +305,21 @@
     }
 
     el.btnSaveNewAccount.disabled = true;
-    el.btnSaveNewAccount.textContent = 'Đang xác thực...';
+    el.btnSaveNewAccount.textContent = 'Đang tải dự án (Cá nhân & Teams)...';
     el.addAccountError.style.display = 'none';
 
     try {
-      const verifyRes = await VercelApi.verifyToken(token);
-      if (!verifyRes.valid) {
-        throw new Error(verifyRes.error || 'Token/Cookie không hợp lệ hoặc đã hết hạn.');
-      }
-
-      // Tải dự án ban đầu
-      const initialProjects = await VercelApi.fetchProjects(token);
-
-      const accountName = customName || verifyRes.user.name || verifyRes.user.username;
+      const fetched = await VercelApi.fetchAllProjects(token);
+      const accountName = customName || fetched.user.name || fetched.user.username || 'Vercel Account';
       const accountId = 'acc_' + Date.now();
 
       const newAccount = {
         id: accountId,
         name: accountName,
         token: token,
-        email: verifyRes.user.email,
-        username: verifyRes.user.username,
-        projects: initialProjects,
+        email: fetched.user.email || '',
+        username: fetched.user.username || '',
+        projects: fetched.projects || [],
         createdAt: Date.now(),
       };
 
@@ -324,6 +330,7 @@
       el.inputNewToken.value = '';
       el.inputNewName.value = '';
       renderUI();
+      alert(`✓ Đã thêm tài khoản: ${accountName}\nTìm thấy ${newAccount.projects.length} ứng dụng từ ${fetched.teams.length} teams!`);
     } catch (err) {
       el.addAccountError.textContent = err.message || 'Lỗi kết nối';
       el.addAccountError.style.display = 'block';
@@ -352,12 +359,16 @@
     el.btnSyncAll.disabled = true;
     el.syncLabel.textContent = 'Đang đồng bộ...';
 
+    let totalFound = 0;
+    let syncErrors = [];
+
     for (let acc of accounts) {
       try {
-        const freshProjects = await VercelApi.fetchProjects(acc.token, acc.teamId);
-        acc.projects = freshProjects;
+        const fresh = await VercelApi.fetchAllProjects(acc.token);
+        acc.projects = fresh.projects || [];
+        totalFound += acc.projects.length;
       } catch (err) {
-        console.warn(`Lỗi đồng bộ tài khoản ${acc.name}:`, err);
+        syncErrors.push(`${acc.name}: ${err.message}`);
       }
     }
 
@@ -366,6 +377,12 @@
     el.btnSyncAll.disabled = false;
     el.syncLabel.textContent = 'Đồng bộ';
     renderUI();
+
+    if (syncErrors.length > 0) {
+      alert(`Đồng bộ xong ${totalFound} dự án. Có lỗi xảy ra:\n- ${syncErrors.join('\n- ')}`);
+    } else {
+      alert(`✓ Đồng bộ thành công! Tìm thấy ${totalFound} dự án từ ${accounts.length} tài khoản.`);
+    }
   }
 
   // ==========================================
@@ -512,8 +529,9 @@
                   <span>${p.name}</span>
                   <span class="framework-badge">${p.framework || 'Node.js'}</span>
                 </div>
-                <div style="margin-top: 4px;">
+                <div style="margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                   <span class="account-tag">👤 ${p.accountName}</span>
+                  ${p.scopeName ? `<span style="font-size: 0.68rem; color: #a855f7; background: rgba(168, 85, 247, 0.1); padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(168, 85, 247, 0.25);">🏢 ${p.scopeName}</span>` : ''}
                 </div>
               </div>
             </div>
@@ -564,26 +582,82 @@
     let html = '';
     accounts.forEach((acc) => {
       const maskedTok = acc.token ? `${acc.token.slice(0, 4)}...${acc.token.slice(-4)}` : '';
+      const count = (acc.projects || []).length;
       html += `
-        <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; border-bottom: 1px solid var(--border);">
-          <div>
-            <div style="font-weight: 700; font-size: 0.9rem; color: #fff;">${acc.name}</div>
-            <div style="font-size: 0.75rem; color: var(--text-dim); font-family: monospace;">
-              ${acc.email || acc.username} • Token: ${maskedTok}
+        <div style="padding: 12px; border-bottom: 1px solid var(--border);">
+          <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
+            <div>
+              <div style="font-weight: 700; font-size: 0.9rem; color: #fff;">${acc.name}</div>
+              <div style="font-size: 0.75rem; color: var(--text-dim); font-family: monospace;">
+                ${acc.email || acc.username} • Token: ${maskedTok}
+              </div>
+              <div style="font-size: 0.72rem; color: #60a5fa; margin-top: 2px;">
+                ${count} ứng dụng đang theo dõi
+              </div>
             </div>
-            <div style="font-size: 0.72rem; color: #60a5fa; margin-top: 2px;">
-              ${(acc.projects || []).length} ứng dụng
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button class="btn btn-secondary" onclick="window.testAccountConnection('${acc.id}')" style="font-size: 0.72rem; padding: 4px 8px;">
+                🔍 Kiểm Tra
+              </button>
+              <button class="btn btn-secondary" onclick="window.changeAccountToken('${acc.id}')" style="font-size: 0.72rem; padding: 4px 8px;">
+                ✏️ Đổi Token
+              </button>
+              <button class="btn btn-danger" onclick="window.removeAccount('${acc.id}', '${acc.name}')" style="font-size: 0.72rem; padding: 4px 8px;">
+                Xóa
+              </button>
             </div>
           </div>
-          <button class="btn btn-danger" onclick="window.removeAccount('${acc.id}', '${acc.name}')" style="font-size: 0.72rem;">
-            Xóa
-          </button>
+          <div id="acc-test-${acc.id}" style="font-size: 0.72rem; margin-top: 6px;"></div>
         </div>
       `;
     });
 
     el.accountsListContent.innerHTML = html;
   }
+
+  // Global window helpers for inline HTML events
+  window.testAccountConnection = async (id) => {
+    const acc = accounts.find((a) => a.id === id);
+    if (!acc) return;
+    const testDiv = document.getElementById(`acc-test-${id}`);
+    if (testDiv) testDiv.innerHTML = '<span style="color: #60a5fa;">⏳ Đang kiểm tra Vercel API & quét các Teams...</span>';
+    try {
+      const fetched = await VercelApi.fetchAllProjects(acc.token);
+      acc.projects = fetched.projects;
+      await saveAccountsToStorage();
+      renderUI();
+      if (testDiv) {
+        testDiv.innerHTML = `<span style="color: #4ade80;">✅ Kết nối tốt! Tìm thấy ${fetched.projects.length} ứng dụng (${fetched.teams.length} teams).</span>`;
+      }
+    } catch (err) {
+      if (testDiv) {
+        testDiv.innerHTML = `<span style="color: #f87171;">❌ Lỗi: ${err.message}. Bấm "✏️ Đổi Token" để cập nhật token chuẩn!</span>`;
+      }
+    }
+  };
+
+  window.changeAccountToken = async (id) => {
+    const acc = accounts.find((a) => a.id === id);
+    if (!acc) return;
+    const newToken = prompt(`Nhập Vercel Access Token mới cho tài khoản "${acc.name}":\n(Tạo tại vercel.com/account/tokens)`, '');
+    if (!newToken || !newToken.trim()) return;
+
+    try {
+      const cleanToken = parseTokenInput(newToken.trim());
+      const fetched = await VercelApi.fetchAllProjects(cleanToken);
+      acc.token = cleanToken;
+      acc.projects = fetched.projects;
+      if (fetched.user) {
+        acc.email = fetched.user.email || acc.email;
+      }
+      await saveAccountsToStorage();
+      renderUI();
+      renderAccountsModalContent();
+      alert(`✓ Cập nhật thành công! Tìm thấy ${fetched.projects.length} ứng dụng từ ${fetched.teams.length} teams.`);
+    } catch (err) {
+      alert(`❌ Lỗi token: ${err.message}`);
+    }
+  };
 
   // Global window helpers for inline HTML events
   window.copyDomain = (domain) => {

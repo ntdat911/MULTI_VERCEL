@@ -66,6 +66,49 @@ const VercelApi = (() => {
     }
   }
 
+  async function fetchAllProjects(token) {
+    const verifyRes = await verifyToken(token);
+    if (!verifyRes.valid) {
+      throw new Error(verifyRes.error || 'Token/Cookie không hợp lệ hoặc đã hết hạn.');
+    }
+
+    const teams = verifyRes.teams || [];
+    const allProjects = [];
+
+    // 1. Tải dự án cá nhân (Personal)
+    try {
+      const personalProjects = await fetchProjects(token, null);
+      personalProjects.forEach((p) => {
+        p.scopeType = 'personal';
+        p.scopeName = 'Cá nhân';
+        allProjects.push(p);
+      });
+    } catch (e) {
+      console.warn('Lỗi tải dự án cá nhân:', e);
+    }
+
+    // 2. Tải dự án của từng Team
+    for (const t of teams) {
+      try {
+        const teamProjects = await fetchProjects(token, t.id);
+        teamProjects.forEach((p) => {
+          p.scopeType = 'team';
+          p.scopeId = t.id;
+          p.scopeName = t.name || t.slug;
+          allProjects.push(p);
+        });
+      } catch (e) {
+        console.warn(`Lỗi tải dự án team ${t.name}:`, e);
+      }
+    }
+
+    return {
+      projects: allProjects,
+      teams: teams,
+      user: verifyRes.user,
+    };
+  }
+
   async function fetchProjects(token, teamId) {
     const query = new URLSearchParams({ limit: '100' });
     if (teamId) query.set('teamId', teamId);
@@ -75,7 +118,8 @@ const VercelApi = (() => {
     });
 
     if (!res.ok) {
-      throw new Error(`Lỗi tải dự án (HTTP ${res.status})`);
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error?.message || `Lỗi tải dự án (HTTP ${res.status})`);
     }
 
     const data = await res.json();
@@ -108,7 +152,12 @@ const VercelApi = (() => {
       }
 
       // Thử lấy nhanh Web Analytics nếu có
-      const analytics = await fetchAnalytics(token, p.id, teamId, 7);
+      let analytics = { enabled: false, pageviews: 0, visitors: 0 };
+      try {
+        analytics = await fetchAnalytics(token, p.id, teamId, 7);
+      } catch (e) {
+        // ignore analytics error
+      }
 
       projects.push({
         id: p.id,
@@ -116,6 +165,7 @@ const VercelApi = (() => {
         framework: p.framework || 'Node.js',
         updatedAt: p.updatedAt || Date.now(),
         domains,
+        teamId: teamId || null,
         analyticsEnabled: analytics.enabled,
         analytics: analytics.enabled
           ? {
@@ -186,7 +236,7 @@ const VercelApi = (() => {
     }
   }
 
-  return { verifyToken, fetchProjects, fetchAnalytics };
+  return { verifyToken, fetchProjects, fetchAnalytics, fetchAllProjects };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {

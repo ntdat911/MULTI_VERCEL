@@ -316,6 +316,13 @@ public class MainActivity extends Activity {
                 "      }\n" +
                 "    }\n" +
                 "  }\n" +
+                "  if (!token) {\n" +
+                "    try {\n" +
+                "      let bt = document.body ? document.body.innerText : '';\n" +
+                "      let mt = bt.match(/vercel_tok_[a-zA-Z0-9_-]+/);\n" +
+                "      if (mt) token = mt[0];\n" +
+                "    } catch(e) {}\n" +
+                "  }\n" +
                 "  if (!token && cookies.includes('_vercel_jwt=')) {\n" +
                 "    let m = cookies.match(/_vercel_jwt=([^;]+)/);\n" +
                 "    if (m && m[1]) token = m[1].trim();\n" +
