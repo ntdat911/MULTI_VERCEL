@@ -1,0 +1,16 @@
+# Android build files
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.gradle/
+
+# Output APKs
+*.apk
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

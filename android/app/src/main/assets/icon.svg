@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <linearGradient id="primaryGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0.3"/>
+    </linearGradient>
+    <linearGradient id="glowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#090d16" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="neonGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+
+  <!-- Background Squircle -->
+  <rect width="512" height="512" rx="108" fill="#090d16"/>
+  <rect x="8" y="8" width="496" height="496" rx="100" fill="url(#glowGrad)"/>
+  <rect x="12" y="12" width="488" height="488" rx="96" fill="none" stroke="url(#borderGrad)" stroke-width="4"/>
+
+  <!-- Rotating Orbit Rings (Codespaces rotation) -->
+  <path d="M 120 256 A 136 136 0 0 1 380 170" fill="none" stroke="#38bdf8" stroke-width="10" stroke-linecap="round" opacity="0.85"/>
+  <polygon points="388,155 392,185 365,175" fill="#38bdf8"/>
+
+  <path d="M 392 256 A 136 136 0 0 1 132 342" fill="none" stroke="#818cf8" stroke-width="10" stroke-linecap="round" opacity="0.85"/>
+  <polygon points="124,357 120,327 147,337" fill="#818cf8"/>
+
+  <!-- Core Geometric "M" (MULTIGITHUB) -->
+  <g filter="url(#neonGlow)">
+    <!-- Left Column -->
+    <path d="M 152 350 L 152 176 C 152 166 162 160 170 166 L 256 242 L 342 166 C 350 160 360 166 360 176 L 360 350" 
+          fill="none" 
+          stroke="url(#primaryGrad)" 
+          stroke-width="32" 
+          stroke-linecap="round" 
+          stroke-linejoin="round"/>
+
+    <!-- Center Node / GitHub Cloud Core -->
+    <circle cx="256" cy="242" r="18" fill="#38bdf8"/>
+    <circle cx="152" cy="176" r="14" fill="#38bdf8"/>
+    <circle cx="360" cy="176" r="14" fill="#a855f7"/>
+    <circle cx="152" cy="350" r="14" fill="#38bdf8"/>
+    <circle cx="360" cy="350" r="14" fill="#a855f7"/>
+  </g>
+
+  <!-- Accent Inner Dot -->
+  <circle cx="256" cy="242" r="8" fill="#ffffff"/>
+</svg>
