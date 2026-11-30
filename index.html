@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>MultiVercel - Quản Lý Đa Tài Khoản & Analytics</title>
+  <link rel="icon" type="image/png" href="icon.png">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#09090b">
@@ -13,11 +14,13 @@
     <!-- Header -->
     <header>
       <div class="brand">
-        <div class="brand-icon">▲</div>
+        <div class="brand-icon">
+          <img src="icon.png" alt="MultiVercel Logo" style="width: 100%; height: 100%; object-fit: cover; border-radius: 12px;">
+        </div>
         <div class="brand-info">
           <h1>
             MultiVercel
-            <span class="badge-tag">v2.0 Native APK</span>
+            <span class="badge-tag">v2.1 Native APK</span>
           </h1>
           <p>Quản lý tập trung đa tài khoản Vercel, theo dõi tên miền & lưu lượng</p>
         </div>
@@ -32,7 +35,7 @@
           👥 Tài khoản (<span id="account-count">0</span>)
         </button>
         <button id="btn-add-account" class="btn btn-primary">
-          ➕ Thêm Token
+          ➕ Thêm Tài Khoản
         </button>
         <button id="btn-sync-all" class="btn btn-secondary">
           🔄 <span id="sync-label">Đồng bộ</span>
@@ -47,7 +50,7 @@
         <div>
           <strong id="security-status-title">Bảo Mật AES-GCM 256-bit Hoạt Động</strong>
           <div id="security-status-desc" style="font-size: 0.72rem; color: var(--text-dim);">
-            Toàn bộ Vercel Token được mã hóa bằng Master Key trước khi lưu trên thiết bị. 0% dữ liệu gửi qua máy chủ trung gian.
+            Toàn bộ Vercel Token & Cookie được mã hóa bằng Master Key trước khi lưu trên thiết bị. 0% dữ liệu gửi qua máy chủ trung gian.
           </div>
         </div>
       </div>
@@ -111,7 +114,7 @@
     </div>
 
     <!-- Backup / Tools Section -->
-    <div style="margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: gap; font-size: 0.75rem; color: var(--text-dim);">
+    <div style="margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.75rem; color: var(--text-dim);">
       <span>MultiVercel © 2026 Simon • 100% Client-Side AES-256</span>
       <div style="display: flex; gap: 8px;">
         <button id="btn-export-backup" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.7rem;">
@@ -146,22 +149,43 @@
 
   <!-- Modal: Add Account -->
   <div id="modal-add-account" class="modal-overlay" style="display: none;">
-    <div class="modal-content">
+    <div class="modal-content" style="max-width: 520px;">
       <div class="modal-header">
         <h3>➕ Thêm Tài Khoản Vercel</h3>
         <button class="close-btn" data-close="modal-add-account">&times;</button>
       </div>
-      <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 12px;">
-        Lấy Access Token tại <a href="https://vercel.com/account/tokens" target="_blank" style="color: var(--primary);">Vercel &gt; Settings &gt; Tokens</a>.
-      </p>
-      <div class="form-group">
-        <label>Vercel Personal Access Token *</label>
-        <input type="password" id="input-new-token" placeholder="vercel_tok_...">
+
+      <!-- Tùy chọn 1: Tự động đăng nhập -->
+      <div style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 12px; padding: 16px; margin-bottom: 16px; text-align: center;">
+        <div style="font-weight: 700; font-size: 0.88rem; color: #fff; margin-bottom: 4px;">🚀 Đăng Nhập Tự Động (Google / Email)</div>
+        <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4;">
+          Nạp trang đăng nhập Vercel trong ứng dụng. Sau khi bạn đăng nhập thành công, app sẽ <strong>tự động bắt lấy token/cookie</strong> mà không cần copy paste thủ công.
+        </p>
+        <button type="button" id="btn-login-webview" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 10px; font-size: 0.85rem;">
+          🌐 Đăng Nhập Vercel (Google / Email / GitHub)
+        </button>
       </div>
+
+      <div style="display: flex; align-items: center; margin: 16px 0; gap: 8px;">
+        <div style="flex: 1; height: 1px; background: var(--border);"></div>
+        <span style="font-size: 0.68rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em;">Hoặc Dán Token / Cookie Thủ Công</span>
+        <div style="flex: 1; height: 1px; background: var(--border);"></div>
+      </div>
+
+      <div class="form-group">
+        <label>Vercel Token hoặc Cookie <code>_vercel_jwt</code> *</label>
+        <input type="password" id="input-new-token" placeholder="Dán vercel_tok_... hoặc chuỗi cookie _vercel_jwt=...">
+        <div style="margin-top: 4px; font-size: 0.7rem; color: var(--text-dim); display: flex; justify-content: space-between;">
+          <span>Hỗ trợ cả Personal Access Token lẫn Cookie phiên</span>
+          <a href="https://vercel.com/account/tokens" target="_blank" style="color: var(--primary);">Tạo token ↗</a>
+        </div>
+      </div>
+
       <div class="form-group">
         <label>Tên Gợi Nhớ (Tùy chọn)</label>
-        <input type="text" id="input-new-name" placeholder="Ví dụ: Cá Nhân, Cty A, Nick 2...">
+        <input type="text" id="input-new-name" placeholder="Ví dụ: Gmail cá nhân, Nick cty, Client A...">
       </div>
+
       <div id="add-account-error" class="error-banner" style="display: none;"></div>
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
         <button class="btn btn-secondary" data-close="modal-add-account">Hủy</button>

@@ -49,6 +49,7 @@
     btnSubmitPassword: document.getElementById('btn-submit-password'),
 
     modalAddAccount: document.getElementById('modal-add-account'),
+    btnLoginWebview: document.getElementById('btn-login-webview'),
     inputNewToken: document.getElementById('input-new-token'),
     inputNewName: document.getElementById('input-new-name'),
     addAccountError: document.getElementById('add-account-error'),
@@ -204,12 +205,63 @@
   // 3. ADD & MANAGE ACCOUNTS
   // ==========================================
 
+  function parseTokenInput(input) {
+    if (!input) return '';
+    input = input.trim();
+    if (input.includes('_vercel_jwt=')) {
+      const match = input.match(/_vercel_jwt=([^;]+)/);
+      if (match && match[1]) return match[1].trim();
+    }
+    return input;
+  }
+
+  // Tự động nhận diện token/cookie khi đăng nhập thành công từ Android WebView
+  window.onVercelAuthCaptured = async (rawToken, name, email) => {
+    if (!masterPassword) {
+      alert('Vui lòng mở khóa Master Key trước khi kết nối tài khoản.');
+      return;
+    }
+
+    const token = parseTokenInput(rawToken);
+    try {
+      let initialProjects = [];
+      try {
+        initialProjects = await VercelApi.fetchProjects(token);
+      } catch (e) {
+        console.warn('Lỗi kéo projects ban đầu:', e);
+      }
+
+      const accountName = name || email || 'Vercel User';
+      const accountId = 'acc_' + Date.now();
+
+      const newAccount = {
+        id: accountId,
+        name: accountName,
+        token: token,
+        email: email || '',
+        username: name || '',
+        projects: initialProjects,
+        createdAt: Date.now(),
+      };
+
+      accounts.push(newAccount);
+      await saveAccountsToStorage();
+
+      if (el.modalAddAccount) el.modalAddAccount.style.display = 'none';
+      renderUI();
+      alert(`✓ Đã tự động kết nối tài khoản: ${accountName}`);
+    } catch (err) {
+      alert('Lỗi lưu tài khoản tự động: ' + err.message);
+    }
+  };
+
   async function handleAddAccount() {
-    const token = el.inputNewToken.value.trim();
+    const rawInput = el.inputNewToken.value;
+    const token = parseTokenInput(rawInput);
     const customName = el.inputNewName.value.trim();
 
     if (!token) {
-      el.addAccountError.textContent = 'Vui lòng nhập Vercel Access Token';
+      el.addAccountError.textContent = 'Vui lòng nhập Vercel Access Token hoặc Cookie _vercel_jwt';
       el.addAccountError.style.display = 'block';
       return;
     }
@@ -221,7 +273,7 @@
     try {
       const verifyRes = await VercelApi.verifyToken(token);
       if (!verifyRes.valid) {
-        throw new Error(verifyRes.error || 'Token không hợp lệ hoặc đã hết hạn.');
+        throw new Error(verifyRes.error || 'Token/Cookie không hợp lệ hoặc đã hết hạn.');
       }
 
       // Tải dự án ban đầu
@@ -654,6 +706,16 @@
   };
 
   el.btnSaveNewAccount.onclick = handleAddAccount;
+  if (el.btnLoginWebview) {
+    el.btnLoginWebview.onclick = () => {
+      if (typeof AndroidBridge !== 'undefined' && AndroidBridge.startVercelLogin) {
+        AndroidBridge.startVercelLogin();
+      } else {
+        window.open('https://vercel.com/login', '_blank');
+        alert('Đã mở trang đăng nhập Vercel. Sau khi đăng nhập bằng Google/Email, bạn có thể copy chuỗi Token hoặc Cookie _vercel_jwt dán vào ô bên dưới.');
+      }
+    };
+  }
   el.btnSyncAll.onclick = syncAllAccounts;
 
   el.searchInput.oninput = (e) => {
