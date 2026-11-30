@@ -118,7 +118,12 @@
         masterPassword = pwd;
         el.modalPassword.style.display = 'none';
         updateSecurityUI(true);
-        loadAccountsFromStorage();
+        await loadAccountsFromStorage();
+        if (pendingCapturedAccount) {
+          const p = pendingCapturedAccount;
+          pendingCapturedAccount = null;
+          await saveCapturedAccount(p.token, p.name, p.email);
+        }
       } else {
         // Validate against marker
         const decrypted = await CryptoHelper.decrypt(checkPayload, pwd);
@@ -127,6 +132,11 @@
           el.modalPassword.style.display = 'none';
           updateSecurityUI(true);
           await loadAccountsFromStorage();
+          if (pendingCapturedAccount) {
+            const p = pendingCapturedAccount;
+            pendingCapturedAccount = null;
+            await saveCapturedAccount(p.token, p.name, p.email);
+          }
         } else {
           showPasswordError('Mật khẩu không chính xác!');
         }
@@ -215,14 +225,9 @@
     return input;
   }
 
-  // Tự động nhận diện token/cookie khi đăng nhập thành công từ Android WebView
-  window.onVercelAuthCaptured = async (rawToken, name, email) => {
-    if (!masterPassword) {
-      alert('Vui lòng mở khóa Master Key trước khi kết nối tài khoản.');
-      return;
-    }
+  let pendingCapturedAccount = null;
 
-    const token = parseTokenInput(rawToken);
+  async function saveCapturedAccount(token, name, email) {
     try {
       let initialProjects = [];
       try {
@@ -244,15 +249,35 @@
         createdAt: Date.now(),
       };
 
-      accounts.push(newAccount);
+      // Kiểm tra tránh trùng lặp tài khoản cùng token/email
+      const existingIdx = accounts.findIndex(a => a.token === token || (email && a.email === email));
+      if (existingIdx >= 0) {
+        accounts[existingIdx] = newAccount;
+      } else {
+        accounts.push(newAccount);
+      }
+
       await saveAccountsToStorage();
 
       if (el.modalAddAccount) el.modalAddAccount.style.display = 'none';
       renderUI();
-      alert(`✓ Đã tự động kết nối tài khoản: ${accountName}`);
+      alert(`✓ Đã kết nối thành công tài khoản Vercel: ${accountName}`);
     } catch (err) {
-      alert('Lỗi lưu tài khoản tự động: ' + err.message);
+      alert('Lỗi lưu tài khoản: ' + err.message);
     }
+  }
+
+  // Tự động nhận diện token/cookie khi đăng nhập thành công từ Android WebView
+  window.onVercelAuthCaptured = async (rawToken, name, email) => {
+    const token = parseTokenInput(rawToken);
+    if (!masterPassword) {
+      // Lưu tạm thời vào memory và yêu cầu nhập/tạo Master Password ngay
+      pendingCapturedAccount = { token, name, email };
+      checkMasterPasswordState();
+      return;
+    }
+
+    await saveCapturedAccount(token, name, email);
   };
 
   async function handleAddAccount() {

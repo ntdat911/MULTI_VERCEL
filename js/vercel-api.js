@@ -2,9 +2,20 @@
 const VercelApi = (() => {
   const BASE_URL = 'https://api.vercel.com';
 
+  function normalizeToken(token) {
+    if (!token) return '';
+    token = token.trim();
+    if (token.includes('_vercel_jwt=')) {
+      const match = token.match(/_vercel_jwt=([^;]+)/);
+      if (match && match[1]) return match[1].trim();
+    }
+    return token;
+  }
+
   function getHeaders(token) {
+    const clean = normalizeToken(token);
     return {
-      Authorization: `Bearer ${token.trim()}`,
+      Authorization: `Bearer ${clean}`,
       'Content-Type': 'application/json',
     };
   }
